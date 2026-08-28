@@ -15,8 +15,15 @@ docker compose exec network-atlas python3 -m network_atlas doctor
 docker compose down          # the data volume is kept
 ```
 
-From a clone of the repository, `make docker-up` does the same and builds from
-source instead of pulling.
+To pull the image without running it:
+
+```bash
+docker pull shortplanet/network-atlas          # :latest
+docker pull shortplanet/network-atlas:1.0.0    # a pinned version
+```
+
+From a clone of the repository, `make docker-up` does the same as compose but
+builds from source instead of pulling.
 
 ## Host networking is required, not optional
 
@@ -192,17 +199,80 @@ To build a smaller image without exploit correlation, drop `exploitdb` from the
 Dockerfile's package list. Every other audit rule keeps working and the feature
 reports itself unavailable rather than failing.
 
+## Image tags
+
+| Tag | Points at |
+|---|---|
+| `latest` | The most recent published build |
+| `X.Y.Z` | That exact version, immutable |
+
+Pin a version if you want reproducible deployments:
+
+```yaml
+ATLAS_IMAGE=shortplanet/network-atlas:1.0.0
+```
+
+Upgrade with `docker compose pull && docker compose up -d`. Your data volume is
+untouched, and the database migrates itself on start.
+
+## Architectures
+
+Published for **`linux/amd64`** and **`linux/arm64`**, so it runs on a Raspberry
+Pi 3 or newer (64-bit OS), and on any x86 machine. Docker picks the right one
+automatically.
+
+A 64-bit OS is required on the Pi — check with `uname -m`, which should report
+`aarch64`. A Pi running 32-bit Raspberry Pi OS reports `armv7l` and cannot run
+this image.
+
 ## Building and publishing
 
 ```bash
-make docker-build
+make docker-build          # build locally for this machine
+make version               # the version that would be published
 docker login
-make docker-push                  # shortplanet/network-atlas:latest
-make docker-push TAG=1.0.0
+make docker-push           # both :VERSION and :latest, multi-architecture
 ```
 
-Uses `docker buildx` for a multi-architecture image (`linux/amd64,linux/arm64`)
-when installed, falling back to single-architecture with a warning.
+`docker-push` reads the version from `network_atlas.__version__`, so a published
+tag can never disagree with what the image contains. It creates a
+`docker-container` buildx builder if one does not exist — the default `docker`
+driver cannot do multi-platform builds.
+
+Publishing needs `docker buildx`:
+
+```bash
+sudo apt install docker-buildx
+```
+
+Without it, `docker-push` refuses rather than silently publishing something a Pi
+cannot run. `make docker-push-single` is the deliberate escape hatch for a
+single-architecture build.
+
+Cross-building arm64 on an x86 machine runs under QEMU emulation, which is
+correct but slow — expect the package-installation step to take several times
+longer than a native build.
+
+### The repository description
+
+Docker Hub does not read the description from the image, so the text on the
+repository page is sent separately from `.github/dockerhub-description.md`:
+
+```bash
+export DOCKERHUB_TOKEN='dckr_pat_...'    # Read & Write
+make docker-describe
+```
+
+The registry login that `docker login` performs does not grant access to the Hub
+web API, which is why this needs a personal access token of its own. Create one at
+https://app.docker.com/settings/personal-access-tokens. It is read from the
+environment and never written to a file.
+
+To tag the release in Git as well:
+
+```bash
+make release-tag           # tags vVERSION and pushes it
+```
 
 ## Compose file layout
 

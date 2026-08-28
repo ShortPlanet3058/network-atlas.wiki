@@ -92,6 +92,23 @@ Under `~/.local/state/network-atlas/`:
 In Docker this lives in the `atlas-data` volume instead. Nothing is written inside
 the repository, and `.gitignore` plus a pre-commit hook keep scan data out of Git.
 
+## Versions
+
+Check what you are running:
+
+```bash
+python3 -m network_atlas --version
+docker compose exec network-atlas python3 -m network_atlas --version
+```
+
+The viewer prints its version at startup and reports it at `/api/session`.
+
+Images are published as both `latest` and an immutable version tag. To pin one:
+
+```bash
+ATLAS_IMAGE=shortplanet/network-atlas:1.0.0 docker compose up -d
+```
+
 ## Upgrading
 
 ```bash
@@ -102,4 +119,6 @@ docker compose pull && docker compose up -d
 git pull && make restart
 ```
 
-The database migrates itself on connect; existing history is preserved.
+The database migrates itself on connect, so history, findings and their age are
+all preserved across upgrades. Downgrading is not supported: a newer version may
+have added columns an older one does not know about.
